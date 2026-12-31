@@ -17,7 +17,7 @@ jobs:
         run: npm install
       - name: Render 1 Minute MP4
         working-directory: ./app
-        run: npx remotion render Scene out/showcase.mp4 --gl=angle
+        run: npx remotion render Scene out/showcase.mp4 --gl=swangle
       - name: Upload MP4 Video
         uses: actions/upload-artifact@v4
         with:
