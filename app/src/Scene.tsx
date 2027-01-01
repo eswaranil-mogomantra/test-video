@@ -1,255 +1,232 @@
 import React from 'react';
 import { AbsoluteFill, useCurrentFrame, useVideoConfig, interpolate, spring } from 'remotion';
-import { ThreeCanvas } from '@remotion/three';
 
-const CinematicStreet3D: React.FC = () => {
+// 2D స్కెలిటన్ (కీళ్ళు/Joints) క్యారెక్టర్ కాంపోనెంట్
+const Smooth2DSkeletonCharacter: React.FC<{
+  x: number;
+  y: number;
+  isWalking: boolean;
+  isTalking: boolean;
+  shirtColor: string;
+  pantsColor: string;
+  flip?: boolean;
+}> = ({ x, y, isWalking, isTalking, shirtColor, pantsColor, flip = false }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
 
-  // 4 సీన్లకు 4 వేర్వేరు 3D కెమెరా యాంగిల్స్ (ప్రతి 15 సెకన్లకు మారుతుంది)
-  const sceneIndex = Math.floor(frame / 450);
-  
-  let camX = 0;
-  let camY = 2.5;
-  let camZ = interpolate(frame, [0, 450], [16, 6], { extrapolateRight: 'clamp' });
-  let rotY = 0;
+  // నడిచేటప్పుడు స్మూత్ వేవ్ (Walk Cycle)
+  const walkSpeed = 0.22;
+  const walkPhase = frame * walkSpeed;
 
-  if (sceneIndex === 1) {
-    // సీన్ 2: సైడ్ యాంగిల్ ప్యాన్
-    camX = interpolate(frame, [450, 900], [-3, 3]);
-    camY = 3.2;
-    camZ = 8;
-    rotY = interpolate(frame, [450, 900], [-0.25, 0.25]);
-  } else if (sceneIndex === 2) {
-    // సీన్ 3: డ్రమాటిక్ లో-యాంగిల్ జూమ్
-    camX = 1.5;
-    camY = 1.5;
-    camZ = interpolate(frame, [900, 1350], [10, 4]);
-    rotY = 0.15;
-  } else if (sceneIndex >= 3) {
-    // సీన్ 4: ఫైనల్ వైడ్ షాట్ జూమ్ అవుట్
-    camX = 0;
-    camY = interpolate(frame, [1350, 1800], [2.5, 5.5]);
-    camZ = interpolate(frame, [1350, 1800], [6, 18]);
-    rotY = 0;
-  }
+  // 1. తుంటి & మోకాలు (Hip & Knee Joints) కదలికలు
+  const leftHipAngle = isWalking ? Math.sin(walkPhase) * 32 : 0;
+  const leftKneeAngle = isWalking ? Math.max(0, Math.sin(walkPhase - 0.8) * 45) : 0;
 
-  const buildings = [
-    { x: -6.5, z: 8, h: 10, w: 4.5, color: '#1E293B', winColor: '#FDE047' },
-    { x: -6.5, z: 0, h: 14, w: 4.5, color: '#0F172A', winColor: '#38BDF8' },
-    { x: -6.5, z: -8, h: 11, w: 4.5, color: '#1E1B4B', winColor: '#FDBA74' },
-    { x: -6.5, z: -16, h: 16, w: 4.5, color: '#0F172A', winColor: '#FDE047' },
-    { x: 6.5, z: 8, h: 12, w: 4.5, color: '#0F172A', winColor: '#FDBA74' },
-    { x: 6.5, z: 0, h: 9, w: 4.5, color: '#1E293B', winColor: '#FDE047' },
-    { x: 6.5, z: -8, h: 15, w: 4.5, color: '#1E1B4B', winColor: '#38BDF8' },
-    { x: 6.5, z: -16, h: 11, w: 4.5, color: '#0F172A', winColor: '#FDE047' },
-  ];
+  const rightHipAngle = isWalking ? Math.sin(walkPhase + Math.PI) * 32 : 0;
+  const rightKneeAngle = isWalking ? Math.max(0, Math.sin(walkPhase + Math.PI - 0.8) * 45) : 0;
 
-  const lamps = [-10, -2, 6];
+  // 2. భుజం & మోచేయి (Shoulder & Elbow Joints) కదలికలు
+  const leftShoulderAngle = isWalking
+    ? Math.sin(walkPhase + Math.PI) * 28
+    : isTalking
+    ? -25 + Math.sin(frame * 0.25) * 18 // మాట్లాడేటప్పుడు చేయి ఊపడం
+    : 8;
+  const leftElbowAngle = isWalking
+    ? -20
+    : isTalking
+    ? -45 + Math.cos(frame * 0.25) * 20
+    : -10;
+
+  const rightShoulderAngle = isWalking
+    ? Math.sin(walkPhase) * 28
+    : isTalking
+    ? -15 + Math.cos(frame * 0.2) * 12
+    : -8;
+  const rightElbowAngle = isWalking ? -20 : -25;
+
+  // 3. నడిచేటప్పుడు శరీరం పైకి కిందికి ఊగడం (Body Bounce)
+  const bodyBounce = isWalking ? Math.abs(Math.sin(walkPhase)) * -14 : Math.sin(frame * 0.08) * 3;
+  const headTilt = isTalking ? Math.sin(frame * 0.2) * 5 : isWalking ? Math.sin(walkPhase) * 3 : 0;
+
+  // 4. పెదాలు & కళ్ళు (Lip-sync & Blinking)
+  const isMouthOpen = isTalking && Math.floor(frame / 5) % 2 === 0;
+  const isBlinking = frame % 95 < 4;
 
   return (
-    <>
-      {/* సాయంత్రం పూట (Sunset / Twilight) ఆకాశం & ఫాగ్ */}
-      <color attach="background" args={['#1E1B4B']} />
-      <fog attach="fog" args={['#1E1B4B', 12, 38]} />
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[8, 15, 10]} intensity={1.5} color="#F97316" />
-      <pointLight position={[0, 5, 5]} intensity={1.2} color="#38BDF8" />
+    <g transform={`translate(${x}, ${y + bodyBounce}) scale(${flip ? -1 : 1}, 1)`}>
+      {/* నేలపై నీడ */}
+      <ellipse cx="0" cy={195 - bodyBounce} rx="55" ry="10" fill="rgba(0,0,0,0.25)" />
 
-      <group position={[-camX, -camY, -camZ]} rotation={[0, rotY, 0]}>
-        {/* 3D తారు రోడ్డు */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -4]}>
-          <planeGeometry args={[9, 50]} />
-          <meshStandardMaterial color="#090D16" roughness={0.4} />
-        </mesh>
+      {/* వెనుక చేయి (Back Arm - Shoulder -> Elbow) */}
+      <g transform={`translate(0, 20) rotate(${rightShoulderAngle})`}>
+        <rect x="-9" y="0" width="18" height="55" rx="9" fill={shirtColor} stroke="#1E293B" strokeWidth="3.5" />
+        {/* మోచేయి కీలు (Elbow Joint) */}
+        <g transform={`translate(0, 50) rotate(${rightElbowAngle})`}>
+          <rect x="-8" y="0" width="16" height="52" rx="8" fill="#FDBA74" stroke="#1E293B" strokeWidth="3.5" />
+          <circle cx="0" cy="54" r="10" fill="#FDBA74" stroke="#1E293B" strokeWidth="3" />
+        </g>
+      </g>
 
-        {/* రోడ్డు మధ్యలో తెల్లటి గీతలు */}
-        {[-16, -10, -4, 2, 8, 14].map((zPos, idx) => (
-          <mesh key={idx} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, zPos]}>
-            <planeGeometry args={[0.25, 2.5]} />
-            <meshStandardMaterial color="#FACC15" emissive="#FACC15" emissiveIntensity={0.4} />
-          </mesh>
-        ))}
+      {/* వెనుక కాలు (Back Leg - Hip -> Knee) */}
+      <g transform={`translate(-8, 95) rotate(${rightHipAngle})`}>
+        <rect x="-12" y="0" width="24" height="52" rx="10" fill={pantsColor} stroke="#1E293B" strokeWidth="3.5" />
+        {/* మోకాలు కీలు (Knee Joint) */}
+        <g transform={`translate(0, 48) rotate(${rightKneeAngle})`}>
+          <rect x="-10" y="0" width="20" height="50" rx="9" fill={pantsColor} stroke="#1E293B" strokeWidth="3.5" />
+          {/* షూ */}
+          <path d="M-10 46 L22 46 Q28 46 28 56 L-12 56 Z" fill="#0F172A" stroke="#1E293B" strokeWidth="3" />
+        </g>
+      </g>
 
-        {/* ఫుట్‌పాత్ */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-6.5, 0.15, -4]}>
-          <planeGeometry args={[4, 50]} />
-          <meshStandardMaterial color="#334155" />
-        </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[6.5, 0.15, -4]}>
-          <planeGeometry args={[4, 50]} />
-          <meshStandardMaterial color="#334155" />
-        </mesh>
+      {/* ముందు కాలు (Front Leg - Hip -> Knee) */}
+      <g transform={`translate(8, 95) rotate(${leftHipAngle})`}>
+        <rect x="-12" y="0" width="24" height="52" rx="10" fill={pantsColor} stroke="#1E293B" strokeWidth="3.5" />
+        {/* మోకాలు కీలు (Knee Joint) */}
+        <g transform={`translate(0, 48) rotate(${leftKneeAngle})`}>
+          <rect x="-10" y="0" width="20" height="50" rx="9" fill={pantsColor} stroke="#1E293B" strokeWidth="3.5" />
+          {/* షూ */}
+          <path d="M-10 46 L22 46 Q28 46 28 56 L-12 56 Z" fill="#1E293B" stroke="#000" strokeWidth="3" />
+        </g>
+      </g>
 
-        {/* వెలిగే కిటికీలతో 3D బిల్డింగ్స్ */}
-        {buildings.map((b, i) => (
-          <group key={i} position={[b.x, b.h / 2, b.z]}>
-            <mesh>
-              <boxGeometry args={[b.w, b.h, 5]} />
-              <meshStandardMaterial color={b.color} />
-            </mesh>
-            {/* కిటికీ లైట్లు */}
-            <mesh position={[b.x < 0 ? b.w / 2 + 0.02 : -b.w / 2 - 0.02, 1, 0]}>
-              <planeGeometry args={[3, b.h - 3]} />
-              <meshStandardMaterial color={b.winColor} emissive={b.winColor} emissiveIntensity={0.7} />
-            </mesh>
-          </group>
-        ))}
+      {/* శరీరం (Torso) */}
+      <rect x="-26" y="10" width="52" height="92" rx="20" fill={shirtColor} stroke="#1E293B" strokeWidth="4" />
 
-        {/* 3D స్ట్రీట్ లైట్లు */}
-        {lamps.map((z, i) => (
-          <group key={i} position={[-4.6, 0, z]}>
-            <mesh position={[0, 2.5, 0]}>
-              <cylinderGeometry args={[0.08, 0.12, 5]} />
-              <meshStandardMaterial color="#64748B" />
-            </mesh>
-            <mesh position={[0.4, 5, 0]}>
-              <sphereGeometry args={[0.25]} />
-              <meshStandardMaterial color="#FEF08A" emissive="#FEF08A" emissiveIntensity={2} />
-            </mesh>
-          </group>
-        ))}
-      </group>
-    </>
+      {/* మెడ & తల (Neck & Head Joint) */}
+      <g transform={`translate(0, 8) rotate(${headTilt})`}>
+        <rect x="-9" y="-14" width="18" height="20" fill="#FDBA74" stroke="#1E293B" strokeWidth="3" />
+        {/* ముఖం */}
+        <ellipse cx="4" cy="-52" rx="36" ry="42" fill="#FDBA74" stroke="#1E293B" strokeWidth="4" />
+        {/* జుట్టు */}
+        <path
+          d="M-32 -60 C-34 -102, 42 -102, 40 -58 C22 -78, -10 -78, -32 -60 Z"
+          fill="#0F172A"
+          stroke="#1E293B"
+          strokeWidth="3"
+        />
+        {/* కళ్ళు */}
+        {isBlinking ? (
+          <>
+            <line x1="2" y1="-56" x2="14" y2="-56" stroke="#0F172A" strokeWidth="3.5" strokeLinecap="round" />
+            <line x1="22" y1="-56" x2="34" y2="-56" stroke="#0F172A" strokeWidth="3.5" strokeLinecap="round" />
+          </>
+        ) : (
+          <>
+            <circle cx="8" cy="-56" r="7" fill="#FFF" stroke="#0F172A" strokeWidth="2.5" />
+            <circle cx="10" cy="-56" r="3" fill="#0F172A" />
+            <circle cx="28" cy="-56" r="7" fill="#FFF" stroke="#0F172A" strokeWidth="2.5" />
+            <circle cx="30" cy="-56" r="3" fill="#0F172A" />
+          </>
+        )}
+        {/* నోరు */}
+        {isMouthOpen ? (
+          <ellipse cx="20" cy="-32" rx="9" ry="7" fill="#991B1B" stroke="#0F172A" strokeWidth="2.5" />
+        ) : (
+          <path d="M12 -33 Q20 -27 28 -33" fill="none" stroke="#0F172A" strokeWidth="3" strokeLinecap="round" />
+        )}
+      </g>
+
+      {/* ముందు చేయి (Front Arm - Shoulder -> Elbow) */}
+      <g transform={`translate(0, 22) rotate(${leftShoulderAngle})`}>
+        <rect x="-9" y="0" width="18" height="55" rx="9" fill={shirtColor} stroke="#1E293B" strokeWidth="3.5" />
+        {/* మోచేయి కీలు */}
+        <g transform={`translate(0, 50) rotate(${leftElbowAngle})`}>
+          <rect x="-8" y="0" width="16" height="52" rx="8" fill="#FDBA74" stroke="#1E293B" strokeWidth="3.5" />
+          <circle cx="0" cy="54" r="10" fill="#FDBA74" stroke="#1E293B" strokeWidth="3" />
+        </g>
+      </g>
+    </g>
   );
 };
 
 export const Scene: React.FC = () => {
   const frame = useCurrentFrame();
-  const { width, height, fps } = useVideoConfig();
+  const { fps } = useVideoConfig();
 
-  // 2D క్యారెక్టర్ సహజమైన కదలికలు
-  const isTalking = frame % 120 < 95; // మధ్యలో చిన్న పాజ్ తీసుకుంటూ మాట్లాడటం
-  const isMouthOpen = isTalking && Math.floor(frame / 5) % 2 === 0;
-  const headBob = isTalking ? Math.sin(frame * 0.35) * 6 : Math.sin(frame * 0.08) * 2;
-  const micTilt = isTalking ? Math.sin(frame * 0.25) * 8 : 0;
-  const isBlinking = frame % 85 < 4;
+  // సీన్ టైమ్‌లైన్:
+  // 0 నుండి 150 ఫ్రేమ్‌లు (మొదటి 5 సెకన్లు): ఇద్దరు వ్యక్తులు నడుచుకుంటూ దగ్గరికి వస్తారు
+  // 150 ఫ్రేమ్‌ల తర్వాత: ఆగి చేతులు ఊపుతూ మాట్లాడుకుంటారు
+  const isWalkingPhase = frame < 150;
 
-  // 1 నిమిషం (60 సెకన్లు) స్క్రిప్ట్ - ప్రతి 5 సెకన్లకు కొత్త డైలాగ్
-  const script = [
-    { text: "WELCOME TO THE FUTURE OF ANIMATION!", highlight: "FUTURE" },
-    { text: "THIS ENTIRE 3D CITY IS BUILT WITH REACT.", highlight: "3D CITY" },
-    { text: "NO EXPENSIVE AI CREDITS OR LIMITS.", highlight: "NO EXPENSIVE" },
-    { text: "LOOK HOW THE 3D CAMERA MOVES SMOOTHLY!", highlight: "3D CAMERA" },
-    { text: "WE CAN ADD REAL VOICE & TELUGU STORIES.", highlight: "TELUGU STORIES" },
-    { text: "IMAGINE MYSTERY & HISTORY VIDEOS LIKE THIS.", highlight: "MYSTERY" },
-    { text: "2D CHARACTERS + 3D WORLDS = VIRAL CONTENT.", highlight: "VIRAL CONTENT" },
-    { text: "CUSTOMIZE EVERY LIGHT, ANGLE & EXPRESSION.", highlight: "CUSTOMIZE" },
-    { text: "RENDERED 100% FREE ON GITHUB CLOUD.", highlight: "100% FREE" },
-    { text: "ZERO LOAD ON YOUR 4GB RAM LAPTOP!", highlight: "ZERO LOAD" },
-    { text: "READY TO CREATE YOUR FIRST EPISODE?", highlight: "FIRST EPISODE?" },
-    { text: "LET'S BUILD SOMETHING AMAZING TOGETHER!", highlight: "AMAZING" },
-  ];
+  // క్యారెక్టర్ 1 నడిచే మార్గం (ఎడమవైపు నుండి మధ్యలోకి)
+  const char1X = interpolate(frame, [0, 150], [-120, 340], { extrapolateRight: 'clamp' });
+  // క్యారెక్టర్ 2 నడిచే మార్గం (కుడివైపు నుండి మధ్యలోకి)
+  const char2X = interpolate(frame, [0, 150], [1200, 740], { extrapolateRight: 'clamp' });
 
-  const lineIndex = Math.min(Math.floor(frame / 150), script.length - 1);
-  const currentLine = script[lineIndex];
-  const lineStartFrame = lineIndex * 150;
+  // ఎవరు మాట్లాడుతున్నారో మారడం (ప్రతి 4 సెకన్లకు ఒకరు)
+  const speakerTurn = Math.floor((frame - 150) / 120) % 2;
+  const char1Talking = !isWalkingPhase && speakerTurn === 0;
+  const char2Talking = !isWalkingPhase && speakerTurn === 1;
 
-  // క్యాప్షన్ పాప్-అప్ యానిమేషన్
+  // డైలాగ్స్
+  let subtitle = "ఇద్దరూ నడుచుకుంటూ వస్తున్నారు...";
+  if (!isWalkingPhase) {
+    const dialogues = [
+      "అరేయ్! ఈ 2D స్కెలిటన్ కదలికలు ఎంత స్మూత్‌గా ఉన్నాయో చూశావా?",
+      "అవును రా! భుజం, మోచేయి, మోకాలు కీళ్ళు అచ్చం కార్టూన్ లాగే కదులుతున్నాయి!",
+      "ఇక మన తెలుగు కథలకు ఏ AI టోకెన్ల అవసరం లేదు!",
+      "ఈ బొమ్మల స్థానంలో మన సొంత PNG పార్ట్స్ పెడితే ఇంకా అద్భుతంగా ఉంటుంది!",
+    ];
+    const idx = Math.floor((frame - 150) / 120) % dialogues.length;
+    subtitle = dialogues[idx];
+  }
+
   const popScale = spring({
-    frame: frame - lineStartFrame,
+    frame: frame % 120,
     fps,
-    config: { damping: 12, stiffness: 200 },
+    config: { damping: 14 },
   });
 
   return (
-    <AbsoluteFill>
-      {/* లేయర్ 1: 3D సినిమాటిక్ నైట్ సిటీ */}
-      <ThreeCanvas width={width} height={height} camera={{ position: [0, 2, 8], fov: 50 }}>
-        <CinematicStreet3D />
-      </ThreeCanvas>
+    <AbsoluteFill style={{ backgroundColor: '#BAE6FD' }}>
+      {/* సింపుల్ & క్లీన్ పార్క్ బ్యాక్‌గ్రౌండ్ */}
+      <svg width="1080" height="1920" viewBox="0 0 1080 1920">
+        {/* ఆకాశం & మేఘాలు */}
+        <rect width="1080" height="1450" fill="#E0F2FE" />
+        <circle cx="220" cy="280" r="70" fill="#FFFFFF" opacity="0.8" />
+        <circle cx="290" cy="280" r="90" fill="#FFFFFF" opacity="0.8" />
+        <circle cx="360" cy="280" r="65" fill="#FFFFFF" opacity="0.8" />
 
-      {/* లేయర్ 2: అప్‌గ్రేడెడ్ 2D క్యారెక్టర్ */}
+        {/* వెనుక కొండలు & చెట్లు */}
+        <path d="M0 1350 Q300 1150 600 1350 T1080 1350 L1080 1500 L0 1500 Z" fill="#86EFAC" />
+        <rect x="160" y="1050" width="35" height="320" fill="#78350F" />
+        <circle cx="177" cy="1000" r="130" fill="#22C55E" />
+        <rect x="880" y="1080" width="35" height="290" fill="#78350F" />
+        <circle cx="897" cy="1030" r="120" fill="#16A34A" />
+
+        {/* నడిచే రోడ్డు / పాత్ (Walking Path) */}
+        <rect x="0" y="1370" width="1080" height="550" fill="#FDE68A" />
+        <rect x="0" y="1370" width="1080" height="25" fill="#4ADE80" />
+        <rect x="0" y="1680" width="1080" height="240" fill="#4ADE80" />
+
+        {/* స్మూత్ 2D స్కెలిటన్ క్యారెక్టర్ 1 (ఎడమవైపు నుండి నడిచి వస్తాడు) */}
+        <g transform="scale(1.65) translate(0, -450)">
+          <Smooth2DSkeletonCharacter
+            x={char1X / 1.65}
+            y={1280}
+            isWalking={isWalkingPhase}
+            isTalking={char1Talking}
+            shirtColor="#3B82F6"
+            pantsColor="#1E293B"
+          />
+
+          {/* స్మూత్ 2D స్కెలిటన్ క్యారెక్టర్ 2 (కుడివైపు నుండి నడిచి వస్తాడు) */}
+          <Smooth2DSkeletonCharacter
+            x={char2X / 1.65}
+            y={1280}
+            isWalking={isWalkingPhase}
+            isTalking={char2Talking}
+            shirtColor="#F97316"
+            pantsColor="#334155"
+            flip={true}
+          />
+        </g>
+      </svg>
+
+      {/* తెలుగు డైలాగ్ క్యాప్షన్ */}
       <div
         style={{
           position: 'absolute',
-          bottom: 80,
-          left: '50%',
-          transform: `translateX(-50%) translateY(${headBob}px)`,
-        }}
-      >
-        <svg width="520" height="720" viewBox="0 0 320 460">
-          <defs>
-            <linearGradient id="suitGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1E293B" />
-              <stop offset="100%" stopColor="#090D16" />
-            </linearGradient>
-            <linearGradient id="skinGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#FED7AA" />
-              <stop offset="100%" stopColor="#FDBA74" />
-            </linearGradient>
-          </defs>
-
-          {/* నీడ (Drop Shadow) */}
-          <ellipse cx="160" cy="445" rx="95" ry="12" fill="rgba(0,0,0,0.5)" />
-
-          {/* శరీరం & బ్లేజర్ */}
-          <path d="M85 265 L235 265 L255 445 L65 445 Z" fill="url(#suitGrad)" stroke="#000" strokeWidth="5" />
-          <polygon points="135,265 185,265 160,355" fill="#F8FAFC" stroke="#000" strokeWidth="4" />
-          <polygon points="155,280 165,280 168,345 160,355 152,345" fill="#EF4444" stroke="#000" strokeWidth="3" />
-
-          {/* కుడి చేయి */}
-          <path d="M235 280 Q270 350 245 420" fill="none" stroke="#000" strokeWidth="12" strokeLinecap="round" />
-
-          {/* జుట్టు వెనుక భాగం */}
-          <path d="M80 130 C60 230, 95 260, 160 260 C225 260, 260 230, 240 130 Z" fill="#090D16" />
-
-          {/* మెడ & ముఖం */}
-          <rect x="145" y="225" width="30" height="45" fill="#FDBA74" stroke="#000" strokeWidth="4" />
-          <ellipse cx="160" cy="160" rx="70" ry="80" fill="url(#skinGrad)" stroke="#000" strokeWidth="5" />
-
-          {/* కనుబొమ్మలు (Eyebrows) */}
-          <path d="M115 128 Q132 120 146 128" fill="none" stroke="#000" strokeWidth="5" strokeLinecap="round" />
-          <path d="M174 128 Q188 120 205 128" fill="none" stroke="#000" strokeWidth="5" strokeLinecap="round" />
-
-          {/* కళ్ళు */}
-          {isBlinking ? (
-            <>
-              <line x1="120" y1="148" x2="146" y2="148" stroke="#000" strokeWidth="5" strokeLinecap="round" />
-              <line x1="174" y1="148" x2="200" y2="148" stroke="#000" strokeWidth="5" strokeLinecap="round" />
-            </>
-          ) : (
-            <>
-              <circle cx="133" cy="148" r="15" fill="#FFF" stroke="#000" strokeWidth="4" />
-              <circle cx="136" cy="148" r="6" fill="#000" />
-              <circle cx="138" cy="146" r="2" fill="#FFF" />
-              <circle cx="187" cy="148" r="15" fill="#FFF" stroke="#000" strokeWidth="4" />
-              <circle cx="190" cy="148" r="6" fill="#000" />
-              <circle cx="192" cy="146" r="2" fill="#FFF" />
-            </>
-          )}
-
-          {/* ముక్కు */}
-          <path d="M160 152 L169 174 L156 178" fill="none" stroke="#000" strokeWidth="4" strokeLinecap="round" />
-
-          {/* నోరు */}
-          {isMouthOpen ? (
-            <g>
-              <ellipse cx="160" cy="204" rx="20" ry="14" fill="#7F1D1D" stroke="#000" strokeWidth="4" />
-              <path d="M148 210 Q160 202 172 210" fill="#FCA5A5" />
-            </g>
-          ) : (
-            <path d="M140 204 Q160 215 180 204" fill="none" stroke="#000" strokeWidth="5" strokeLinecap="round" />
-          )}
-
-          {/* ముందు జుట్టు */}
-          <path d="M88 142 C92 75, 228 75, 232 142 C200 105, 130 105, 88 142 Z" fill="#090D16" stroke="#000" strokeWidth="4" />
-
-          {/* కదిలే ఎడమ చేయి & మైక్ (Animated Arm & Mic) */}
-          <g transform={`rotate(${micTilt}, 85, 280)`}>
-            <path d="M85 280 Q40 345 118 355" fill="none" stroke="#000" strokeWidth="12" strokeLinecap="round" />
-            <rect x="112" y="315" width="16" height="55" rx="6" fill="#334155" stroke="#000" strokeWidth="4" />
-            <circle cx="120" cy="306" r="20" fill="#94A3B8" stroke="#000" strokeWidth="4" />
-            <line x1="102" y1="306" x2="138" y2="306" stroke="#000" strokeWidth="3" />
-          </g>
-        </svg>
-      </div>
-
-      {/* లేయర్ 3: వైరల్ పాప్-అప్ క్యాప్షన్స్ */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 260,
+          top: 420,
           width: '100%',
           textAlign: 'center',
           padding: '0 50px',
@@ -259,31 +236,22 @@ export const Scene: React.FC = () => {
         <div
           style={{
             display: 'inline-block',
-            backgroundColor: 'rgba(0, 0, 0, 0.75)',
-            padding: '22px 36px',
+            backgroundColor: 'rgba(15, 23, 42, 0.85)',
+            padding: '24px 38px',
             borderRadius: 24,
             border: '3px solid #FACC15',
-            boxShadow: '0 15px 35px rgba(0,0,0,0.6)',
           }}
         >
           <span
             style={{
-              fontFamily: 'Arial Black, sans-serif',
-              fontSize: 54,
+              fontFamily: 'sans-serif',
+              fontSize: 46,
               color: '#FFFFFF',
-              lineHeight: 1.25,
-              fontWeight: 900,
-              letterSpacing: 1,
+              fontWeight: 'bold',
+              lineHeight: 1.4,
             }}
           >
-            {currentLine.text.split(currentLine.highlight).map((part, idx, arr) => (
-              <React.Fragment key={idx}>
-                {part}
-                {idx < arr.length - 1 && (
-                  <span style={{ color: '#FACC15' }}>{currentLine.highlight}</span>
-                )}
-              </React.Fragment>
-            ))}
+            {subtitle}
           </span>
         </div>
       </div>
