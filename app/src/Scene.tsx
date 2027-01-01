@@ -1,140 +1,187 @@
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame, useVideoConfig, interpolate, spring } from 'remotion';
+import { AbsoluteFill, Img, staticFile, useCurrentFrame, useVideoConfig, interpolate, spring } from 'remotion';
 
-// 2D స్కెలిటన్ (కీళ్ళు/Joints) క్యారెక్టర్ కాంపోనెంట్
-const Smooth2DSkeletonCharacter: React.FC<{
+const RiggedCharacter: React.FC<{
   x: number;
   y: number;
   isWalking: boolean;
   isTalking: boolean;
-  shirtColor: string;
-  pantsColor: string;
-  flip?: boolean;
-}> = ({ x, y, isWalking, isTalking, shirtColor, pantsColor, flip = false }) => {
+}> = ({ x, y, isWalking, isTalking }) => {
   const frame = useCurrentFrame();
 
-  // నడిచేటప్పుడు స్మూత్ వేవ్ (Walk Cycle)
-  const walkSpeed = 0.22;
-  const walkPhase = frame * walkSpeed;
+  const walkPhase = frame * 0.22;
 
-  // 1. తుంటి & మోకాలు (Hip & Knee Joints) కదలికలు
-  const leftHipAngle = isWalking ? Math.sin(walkPhase) * 32 : 0;
-  const leftKneeAngle = isWalking ? Math.max(0, Math.sin(walkPhase - 0.8) * 45) : 0;
+  // కీళ్ళ (Joints) కదలికలు
+  const leftHip = isWalking ? Math.sin(walkPhase) * 32 : 0;
+  const leftKnee = isWalking ? Math.max(0, Math.sin(walkPhase - 0.8) * 45) : 0;
 
-  const rightHipAngle = isWalking ? Math.sin(walkPhase + Math.PI) * 32 : 0;
-  const rightKneeAngle = isWalking ? Math.max(0, Math.sin(walkPhase + Math.PI - 0.8) * 45) : 0;
+  const rightHip = isWalking ? Math.sin(walkPhase + Math.PI) * 32 : 0;
+  const rightKnee = isWalking ? Math.max(0, Math.sin(walkPhase + Math.PI - 0.8) * 45) : 0;
 
-  // 2. భుజం & మోచేయి (Shoulder & Elbow Joints) కదలికలు
-  const leftShoulderAngle = isWalking
+  const leftShoulder = isWalking
     ? Math.sin(walkPhase + Math.PI) * 28
     : isTalking
-    ? -25 + Math.sin(frame * 0.25) * 18 // మాట్లాడేటప్పుడు చేయి ఊపడం
-    : 8;
-  const leftElbowAngle = isWalking
-    ? -20
+    ? -35 + Math.sin(frame * 0.25) * 20
+    : 5;
+  const leftElbow = isWalking
+    ? -15
     : isTalking
-    ? -45 + Math.cos(frame * 0.25) * 20
-    : -10;
+    ? -50 + Math.cos(frame * 0.25) * 20
+    : -8;
 
-  const rightShoulderAngle = isWalking
+  const rightShoulder = isWalking
     ? Math.sin(walkPhase) * 28
     : isTalking
     ? -15 + Math.cos(frame * 0.2) * 12
-    : -8;
-  const rightElbowAngle = isWalking ? -20 : -25;
+    : -5;
+  const rightElbow = isWalking ? -15 : -15;
 
-  // 3. నడిచేటప్పుడు శరీరం పైకి కిందికి ఊగడం (Body Bounce)
-  const bodyBounce = isWalking ? Math.abs(Math.sin(walkPhase)) * -14 : Math.sin(frame * 0.08) * 3;
-  const headTilt = isTalking ? Math.sin(frame * 0.2) * 5 : isWalking ? Math.sin(walkPhase) * 3 : 0;
-
-  // 4. పెదాలు & కళ్ళు (Lip-sync & Blinking)
-  const isMouthOpen = isTalking && Math.floor(frame / 5) % 2 === 0;
-  const isBlinking = frame % 95 < 4;
+  const bounce = isWalking ? Math.abs(Math.sin(walkPhase)) * -14 : Math.sin(frame * 0.08) * 3;
+  const headTilt = isTalking ? Math.sin(frame * 0.22) * 5 : isWalking ? Math.sin(walkPhase) * 3 : 0;
 
   return (
-    <g transform={`translate(${x}, ${y + bodyBounce}) scale(${flip ? -1 : 1}, 1)`}>
+    <div
+      style={{
+        position: 'absolute',
+        left: x,
+        top: y + bounce,
+        transform: 'scale(1.15)',
+        transformOrigin: 'top center',
+      }}
+    >
       {/* నేలపై నీడ */}
-      <ellipse cx="0" cy={195 - bodyBounce} rx="55" ry="10" fill="rgba(0,0,0,0.25)" />
+      <div
+        style={{
+          position: 'absolute',
+          left: 35,
+          top: 560 - bounce,
+          width: 170,
+          height: 24,
+          borderRadius: '50%',
+          backgroundColor: 'rgba(0,0,0,0.35)',
+        }}
+      />
 
-      {/* వెనుక చేయి (Back Arm - Shoulder -> Elbow) */}
-      <g transform={`translate(0, 20) rotate(${rightShoulderAngle})`}>
-        <rect x="-9" y="0" width="18" height="55" rx="9" fill={shirtColor} stroke="#1E293B" strokeWidth="3.5" />
-        {/* మోచేయి కీలు (Elbow Joint) */}
-        <g transform={`translate(0, 50) rotate(${rightElbowAngle})`}>
-          <rect x="-8" y="0" width="16" height="52" rx="8" fill="#FDBA74" stroke="#1E293B" strokeWidth="3.5" />
-          <circle cx="0" cy="54" r="10" fill="#FDBA74" stroke="#1E293B" strokeWidth="3" />
-        </g>
-      </g>
+      {/* వెనుక కాలు (Right Leg - Hip -> Knee) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 125,
+          top: 325,
+          transformOrigin: 'top center',
+          transform: `rotate(${rightHip}deg)`,
+        }}
+      >
+        <Img src={staticFile('right_thigh.png')} style={{ width: 68 }} />
+        <div
+          style={{
+            position: 'absolute',
+            left: 2,
+            top: 105,
+            transformOrigin: 'top center',
+            transform: `rotate(${rightKnee}deg)`,
+          }}
+        >
+          <Img src={staticFile('right_leg.png')} style={{ width: 78 }} />
+        </div>
+      </div>
 
-      {/* వెనుక కాలు (Back Leg - Hip -> Knee) */}
-      <g transform={`translate(-8, 95) rotate(${rightHipAngle})`}>
-        <rect x="-12" y="0" width="24" height="52" rx="10" fill={pantsColor} stroke="#1E293B" strokeWidth="3.5" />
-        {/* మోకాలు కీలు (Knee Joint) */}
-        <g transform={`translate(0, 48) rotate(${rightKneeAngle})`}>
-          <rect x="-10" y="0" width="20" height="50" rx="9" fill={pantsColor} stroke="#1E293B" strokeWidth="3.5" />
-          {/* షూ */}
-          <path d="M-10 46 L22 46 Q28 46 28 56 L-12 56 Z" fill="#0F172A" stroke="#1E293B" strokeWidth="3" />
-        </g>
-      </g>
+      {/* ముందు కాలు (Left Leg - Hip -> Knee) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 65,
+          top: 325,
+          transformOrigin: 'top center',
+          transform: `rotate(${leftHip}deg)`,
+        }}
+      >
+        <Img src={staticFile('left_thigh.png')} style={{ width: 68 }} />
+        <div
+          style={{
+            position: 'absolute',
+            left: -8,
+            top: 105,
+            transformOrigin: 'top center',
+            transform: `rotate(${leftKnee}deg)`,
+          }}
+        >
+          <Img src={staticFile('left_leg.png')} style={{ width: 78 }} />
+        </div>
+      </div>
 
-      {/* ముందు కాలు (Front Leg - Hip -> Knee) */}
-      <g transform={`translate(8, 95) rotate(${leftHipAngle})`}>
-        <rect x="-12" y="0" width="24" height="52" rx="10" fill={pantsColor} stroke="#1E293B" strokeWidth="3.5" />
-        {/* మోకాలు కీలు (Knee Joint) */}
-        <g transform={`translate(0, 48) rotate(${leftKneeAngle})`}>
-          <rect x="-10" y="0" width="20" height="50" rx="9" fill={pantsColor} stroke="#1E293B" strokeWidth="3.5" />
-          {/* షూ */}
-          <path d="M-10 46 L22 46 Q28 46 28 56 L-12 56 Z" fill="#1E293B" stroke="#000" strokeWidth="3" />
-        </g>
-      </g>
+      {/* వెనుక చేయి (Right Arm - Shoulder -> Elbow) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 165,
+          top: 155,
+          transformOrigin: 'top left',
+          transform: `rotate(${rightShoulder}deg)`,
+        }}
+      >
+        <Img src={staticFile('upper_right_arm.png')} style={{ width: 55 }} />
+        <div
+          style={{
+            position: 'absolute',
+            left: 10,
+            top: 75,
+            transformOrigin: 'top center',
+            transform: `rotate(${rightElbow}deg)`,
+          }}
+        >
+          <Img src={staticFile('lower_right_arm.png')} style={{ width: 62 }} />
+        </div>
+      </div>
 
       {/* శరీరం (Torso) */}
-      <rect x="-26" y="10" width="52" height="92" rx="20" fill={shirtColor} stroke="#1E293B" strokeWidth="4" />
+      <Img
+        src={staticFile('torso.png')}
+        style={{
+          position: 'absolute',
+          left: 52,
+          top: 138,
+          width: 155,
+        }}
+      />
 
-      {/* మెడ & తల (Neck & Head Joint) */}
-      <g transform={`translate(0, 8) rotate(${headTilt})`}>
-        <rect x="-9" y="-14" width="18" height="20" fill="#FDBA74" stroke="#1E293B" strokeWidth="3" />
-        {/* ముఖం */}
-        <ellipse cx="4" cy="-52" rx="36" ry="42" fill="#FDBA74" stroke="#1E293B" strokeWidth="4" />
-        {/* జుట్టు */}
-        <path
-          d="M-32 -60 C-34 -102, 42 -102, 40 -58 C22 -78, -10 -78, -32 -60 Z"
-          fill="#0F172A"
-          stroke="#1E293B"
-          strokeWidth="3"
-        />
-        {/* కళ్ళు */}
-        {isBlinking ? (
-          <>
-            <line x1="2" y1="-56" x2="14" y2="-56" stroke="#0F172A" strokeWidth="3.5" strokeLinecap="round" />
-            <line x1="22" y1="-56" x2="34" y2="-56" stroke="#0F172A" strokeWidth="3.5" strokeLinecap="round" />
-          </>
-        ) : (
-          <>
-            <circle cx="8" cy="-56" r="7" fill="#FFF" stroke="#0F172A" strokeWidth="2.5" />
-            <circle cx="10" cy="-56" r="3" fill="#0F172A" />
-            <circle cx="28" cy="-56" r="7" fill="#FFF" stroke="#0F172A" strokeWidth="2.5" />
-            <circle cx="30" cy="-56" r="3" fill="#0F172A" />
-          </>
-        )}
-        {/* నోరు */}
-        {isMouthOpen ? (
-          <ellipse cx="20" cy="-32" rx="9" ry="7" fill="#991B1B" stroke="#0F172A" strokeWidth="2.5" />
-        ) : (
-          <path d="M12 -33 Q20 -27 28 -33" fill="none" stroke="#0F172A" strokeWidth="3" strokeLinecap="round" />
-        )}
-      </g>
+      {/* తల (Head) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 66,
+          top: 0,
+          transformOrigin: 'bottom center',
+          transform: `rotate(${headTilt}deg)`,
+        }}
+      >
+        <Img src={staticFile('head.png')} style={{ width: 128 }} />
+      </div>
 
-      {/* ముందు చేయి (Front Arm - Shoulder -> Elbow) */}
-      <g transform={`translate(0, 22) rotate(${leftShoulderAngle})`}>
-        <rect x="-9" y="0" width="18" height="55" rx="9" fill={shirtColor} stroke="#1E293B" strokeWidth="3.5" />
-        {/* మోచేయి కీలు */}
-        <g transform={`translate(0, 50) rotate(${leftElbowAngle})`}>
-          <rect x="-8" y="0" width="16" height="52" rx="8" fill="#FDBA74" stroke="#1E293B" strokeWidth="3.5" />
-          <circle cx="0" cy="54" r="10" fill="#FDBA74" stroke="#1E293B" strokeWidth="3" />
-        </g>
-      </g>
-    </g>
+      {/* ముందు చేయి (Left Arm - Shoulder -> Elbow) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 25,
+          top: 155,
+          transformOrigin: 'top right',
+          transform: `rotate(${leftShoulder}deg)`,
+        }}
+      >
+        <Img src={staticFile('upper_left_arm.png')} style={{ width: 55 }} />
+        <div
+          style={{
+            position: 'absolute',
+            left: -12,
+            top: 75,
+            transformOrigin: 'top center',
+            transform: `rotate(${leftElbow}deg)`,
+          }}
+        >
+          <Img src={staticFile('lower_left_arm.png')} style={{ width: 62 }} />
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -142,91 +189,41 @@ export const Scene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  // సీన్ టైమ్‌లైన్:
-  // 0 నుండి 150 ఫ్రేమ్‌లు (మొదటి 5 సెకన్లు): ఇద్దరు వ్యక్తులు నడుచుకుంటూ దగ్గరికి వస్తారు
-  // 150 ఫ్రేమ్‌ల తర్వాత: ఆగి చేతులు ఊపుతూ మాట్లాడుకుంటారు
-  const isWalkingPhase = frame < 150;
+  // మొదటి 5 సెకన్లు నడుచుకుంటూ వచ్చి, తర్వాత ఆగి మాట్లాడతాడు
+  const isWalking = frame < 150;
+  const charX = interpolate(frame, [0, 150], [-250, 410], { extrapolateRight: 'clamp' });
 
-  // క్యారెక్టర్ 1 నడిచే మార్గం (ఎడమవైపు నుండి మధ్యలోకి)
-  const char1X = interpolate(frame, [0, 150], [-120, 340], { extrapolateRight: 'clamp' });
-  // క్యారెక్టర్ 2 నడిచే మార్గం (కుడివైపు నుండి మధ్యలోకి)
-  const char2X = interpolate(frame, [0, 150], [1200, 740], { extrapolateRight: 'clamp' });
-
-  // ఎవరు మాట్లాడుతున్నారో మారడం (ప్రతి 4 సెకన్లకు ఒకరు)
-  const speakerTurn = Math.floor((frame - 150) / 120) % 2;
-  const char1Talking = !isWalkingPhase && speakerTurn === 0;
-  const char2Talking = !isWalkingPhase && speakerTurn === 1;
-
-  // డైలాగ్స్
-  let subtitle = "ఇద్దరూ నడుచుకుంటూ వస్తున్నారు...";
-  if (!isWalkingPhase) {
-    const dialogues = [
-      "అరేయ్! ఈ 2D స్కెలిటన్ కదలికలు ఎంత స్మూత్‌గా ఉన్నాయో చూశావా?",
-      "అవును రా! భుజం, మోచేయి, మోకాలు కీళ్ళు అచ్చం కార్టూన్ లాగే కదులుతున్నాయి!",
-      "ఇక మన తెలుగు కథలకు ఏ AI టోకెన్ల అవసరం లేదు!",
-      "ఈ బొమ్మల స్థానంలో మన సొంత PNG పార్ట్స్ పెడితే ఇంకా అద్భుతంగా ఉంటుంది!",
-    ];
-    const idx = Math.floor((frame - 150) / 120) % dialogues.length;
-    subtitle = dialogues[idx];
-  }
+  const dialogues = [
+    "నమస్కారం! కొత్త పార్క్ బ్యాక్‌గ్రౌండ్‌లో నా 2D క్యారెక్టర్ కదులుతోంది!",
+    "చూశారా... మోకాళ్లు, మోచేతులు ఎంత స్మూత్‌గా వంగుతున్నాయో!",
+    "ఇదే విధంగా రెండో క్యారెక్టర్ మరియు మన తెలుగు వాయిస్ కూడా కలుపుదాం!",
+  ];
+  const subtitle = isWalking
+    ? "పార్క్ దారిలో నడుచుకుంటూ వస్తున్నాడు..."
+    : dialogues[Math.floor((frame - 150) / 150) % dialogues.length];
 
   const popScale = spring({
-    frame: frame % 120,
+    frame: frame % 150,
     fps,
     config: { damping: 14 },
   });
 
   return (
-    <AbsoluteFill style={{ backgroundColor: '#BAE6FD' }}>
-      {/* సింపుల్ & క్లీన్ పార్క్ బ్యాక్‌గ్రౌండ్ */}
-      <svg width="1080" height="1920" viewBox="0 0 1080 1920">
-        {/* ఆకాశం & మేఘాలు */}
-        <rect width="1080" height="1450" fill="#E0F2FE" />
-        <circle cx="220" cy="280" r="70" fill="#FFFFFF" opacity="0.8" />
-        <circle cx="290" cy="280" r="90" fill="#FFFFFF" opacity="0.8" />
-        <circle cx="360" cy="280" r="65" fill="#FFFFFF" opacity="0.8" />
+    <AbsoluteFill>
+      {/* కొత్త 2D పార్క్ బ్యాక్‌గ్రౌండ్ ఇమేజ్ */}
+      <Img
+        src={staticFile('bg.png')}
+        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+      />
 
-        {/* వెనుక కొండలు & చెట్లు */}
-        <path d="M0 1350 Q300 1150 600 1350 T1080 1350 L1080 1500 L0 1500 Z" fill="#86EFAC" />
-        <rect x="160" y="1050" width="35" height="320" fill="#78350F" />
-        <circle cx="177" cy="1000" r="130" fill="#22C55E" />
-        <rect x="880" y="1080" width="35" height="290" fill="#78350F" />
-        <circle cx="897" cy="1030" r="120" fill="#16A34A" />
+      {/* కట్ చేసిన 2D క్యారెక్టర్ */}
+      <RiggedCharacter x={charX} y={1020} isWalking={isWalking} isTalking={!isWalking} />
 
-        {/* నడిచే రోడ్డు / పాత్ (Walking Path) */}
-        <rect x="0" y="1370" width="1080" height="550" fill="#FDE68A" />
-        <rect x="0" y="1370" width="1080" height="25" fill="#4ADE80" />
-        <rect x="0" y="1680" width="1080" height="240" fill="#4ADE80" />
-
-        {/* స్మూత్ 2D స్కెలిటన్ క్యారెక్టర్ 1 (ఎడమవైపు నుండి నడిచి వస్తాడు) */}
-        <g transform="scale(1.65) translate(0, -450)">
-          <Smooth2DSkeletonCharacter
-            x={char1X / 1.65}
-            y={1280}
-            isWalking={isWalkingPhase}
-            isTalking={char1Talking}
-            shirtColor="#3B82F6"
-            pantsColor="#1E293B"
-          />
-
-          {/* స్మూత్ 2D స్కెలిటన్ క్యారెక్టర్ 2 (కుడివైపు నుండి నడిచి వస్తాడు) */}
-          <Smooth2DSkeletonCharacter
-            x={char2X / 1.65}
-            y={1280}
-            isWalking={isWalkingPhase}
-            isTalking={char2Talking}
-            shirtColor="#F97316"
-            pantsColor="#334155"
-            flip={true}
-          />
-        </g>
-      </svg>
-
-      {/* తెలుగు డైలాగ్ క్యాప్షన్ */}
+      {/* క్యాప్షన్ */}
       <div
         style={{
           position: 'absolute',
-          top: 420,
+          top: 280,
           width: '100%',
           textAlign: 'center',
           padding: '0 50px',
@@ -242,15 +239,7 @@ export const Scene: React.FC = () => {
             border: '3px solid #FACC15',
           }}
         >
-          <span
-            style={{
-              fontFamily: 'sans-serif',
-              fontSize: 46,
-              color: '#FFFFFF',
-              fontWeight: 'bold',
-              lineHeight: 1.4,
-            }}
-          >
+          <span style={{ fontFamily: 'sans-serif', fontSize: 44, color: '#FFFFFF', fontWeight: 'bold' }}>
             {subtitle}
           </span>
         </div>
